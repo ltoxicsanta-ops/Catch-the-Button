@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Catch the Button - Continuous Troll Mode</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-family: Arial;
+      text-align: center;
+    }
+    #gameArea {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: none;
+    }
+    #btn {
+      position: absolute;
+      padding: 20px 30px;
+      font-size: 18px;
+      cursor: pointer;
+      transition: all 0.1s linear;
+    }
+    .fakeBtn {
+      position: absolute;
+      padding: 15px 25px;
+      font-size: 18px;
+      background-color: red;
+      color: white;
+      cursor: pointer;
+      transition: all 0.1s linear;
+    }
+    #score, #timer {
+      position: fixed;
+      top: 10px;
+      font-size: 20px;
+    }
+    #score { left: 10px; }
+    #timer { right: 10px; }
+    #startScreen, #endScreen {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    button { cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>Catch the Button 🎯 - Continuous Troll Mode</h1>
+  <button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="gameArea">
+  <div id="score">Score: 0</div>
+  <div id="timer">Time: 30</div>
+  <button id="btn">Catch me!</button>
+</div>
+
+<div id="endScreen" style="display:none;">
+  <h1>Game Over 🏁</h1>
+  <p id="finalScore"></p>
+  <button onclick="startGame()">Play Again</button>
+</div>
+
+<script>
+const button = document.getElementById("btn");
+const scoreText = document.getElementById("score");
+const timerText = document.getElementById("timer");
+const gameArea = document.getElementById("gameArea");
+const startScreen = document.getElementById("startScreen");
+const endScreen = document.getElementById("endScreen");
+const finalScore = document.getElementById("finalScore");
+
+let score = 0;
+let timeLeft = 30;
+let buttonSize = 100;
+let targetX = 0;
+let targetY = 0;
+let speed = 5; // pixels per frame
+let animationId;
+let gameTimer;
+
+function randomPosition(el) {
+  const maxX = window.innerWidth - el.offsetWidth;
+  const maxY = window.innerHeight - el.offsetHeight;
+  return { x: Math.random() * maxX, y: Math.random() * maxY };
+}
+
+function randomColor() {
+  return "#" + Math.floor(Math.random()*16777215).toString(16);
+}
+
+// Move button slightly each frame towards target
+function moveFrame() {
+  const currentX = parseFloat(button.style.left || 0);
+  const currentY = parseFloat(button.style.top || 0);
+  const dx = targetX - currentX;
+  const dy = targetY - currentY;
+  const distance = Math.sqrt(dx*dx + dy*dy);
+
+  if (distance < speed) {
+    // reach target, pick a new random target
+    const pos = randomPosition(button);
+    targetX = pos.x;
+    targetY = pos.y;
+  } else {
+    button.style.left = (currentX + dx/distance * speed) + "px";
+    button.style.top = (currentY + dy/distance * speed) + "px";
+  }
+
+  requestAnimationFrame(moveFrame);
+}
+
+// Spawn fake buttons occasionally
+function spawnFakeButton() {
+  const fake = document.createElement("button");
+  fake.className = "fakeBtn";
+  fake.textContent = "Click me!";
+  const pos = randomPosition(fake);
+  fake.style.left = pos.x + "px";
+  fake.style.top = pos.y + "px";
+
+  fake.addEventListener("click", () => {
+    endGame(0); // instant lose
+  });
+
+  gameArea.appendChild(fake);
+
+  setTimeout(() => { if (fake.parentNode) fake.remove(); }, 1000);
+}
+
+// Continuous game updates (shrinking, colors, fake buttons)
+function updateGame() {
+  if (buttonSize > 20) buttonSize -= 0.1;
+  button.style.width = buttonSize + "px";
+  button.style.height = buttonSize/2 + "px";
+
+  button.style.backgroundColor = randomColor();
+  button.style.color = randomColor();
+
+  if (Math.random() < 0.02) spawnFakeButton();
+}
+
+// Start the game
+function startGame() {
+  score = 0;
+  timeLeft = 30;
+  buttonSize = 100;
+  button.style.width = buttonSize + "px";
+  button.style.height = buttonSize/2 + "px";
+  button.style.opacity = 1;
+
+  const pos = randomPosition(button);
+  button.style.left = pos.x + "px";
+  button.style.top = pos.y + "px";
+  targetX = pos.x;
+  targetY = pos.y;
+
+  scoreText.textContent = "Score: 0";
+  timerText.textContent = "Time: 30";
+
+  startScreen.style.display = "none";
+  endScreen.style.display = "none";
+  gameArea.style.display = "block";
+
+  clearInterval(gameTimer);
+  gameTimer = setInterval(() => {
+    timeLeft--;
+    timerText.textContent = "Time: " + timeLeft;
+    if (timeLeft <= 0) endGame(score);
+  }, 1000);
+
+  cancelAnimationFrame(animationId);
+  function animate() {
+    updateGame();
+    moveFrame();
+  }
+  animationId = requestAnimationFrame(moveFrame);
+}
+
+// Clicking normal button gives point + jumps to a new target
+button.addEventListener("click", () => {
+  score++;
+  scoreText.textContent = "Score: " + score;
+  const pos = randomPosition(button);
+  targetX = pos.x;
+  targetY = pos.y;
+});
+
+// End game
+function endGame(finalScoreValue) {
+  clearInterval(gameTimer);
+  cancelAnimationFrame(animationId);
+  document.querySelectorAll(".fakeBtn").forEach(f => f.remove());
+  gameArea.style.display = "none";
+  endScreen.style.display = "block";
+  finalScore.textContent = `Your score: ${finalScoreValue}`;
+}
+</script>
+
+</body>
+</html>
